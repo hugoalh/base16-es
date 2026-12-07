@@ -231,7 +231,7 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 			transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
 				try {
 					const result: Uint8Array = this.#base16Encoder.encodeToBytes(chunk);
-					if (chunk.length > 0) {
+					if (result.length > 0) {
 						if (this.#hasEncodedByte) {
 							const resultAppendSeparator: Uint8Array = new Uint8Array(result.length + 1);
 							resultAppendSeparator[0] = 0x20;
