@@ -1,5 +1,6 @@
 import {
 	deepStrictEqual,
+	rejects,
 	throws
 } from "node:assert";
 import {
@@ -92,6 +93,16 @@ Deno.test("Stream 3", {
 	}
 }, async (t) => {
 	await testerStream(t, "./deno.jsonc");
+});
+Deno.test("Stream Decode Consistency", { permissions: "none" }, async () => {
+	const decodedStream = new ReadableStream<Uint8Array>({
+		start(controller) {
+			controller.enqueue(new TextEncoder().encode("aa"));
+			controller.enqueue(new TextEncoder().encode("BB"));
+			controller.close();
+		}
+	}).pipeThrough(new Base16DecoderStream());
+	await rejects(async () => await Array.fromAsync(decodedStream));
 });
 Deno.test("Throw 1", { permissions: "none" }, () => {
 	throws(() => {

@@ -43,22 +43,39 @@ This does not request any runtime permission.
 
 - ```ts
   class Base16Decoder {
+    constructor(options?: Base16DecodeOptions);
     decodeToBytes(item: string | Uint8Array): Uint8Array;
     decodeToText(item: string | Uint8Array): string;
   }
   ```
 - ```ts
   class Base16Encoder {
+    constructor(options?: Base16EncodeOptions);
     encodeToBytes(item: string | Uint8Array): Uint8Array;
     encodeToText(item: string | Uint8Array): string;
   }
   ```
 - ```ts
   class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array> {
+    constructor(options?: Base16DecodeOptions);
   }
   ```
 - ```ts
   class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array> {
+    constructor(options?: Base16EncodeOptions);
+  }
+  ```
+- ```ts
+  interface Base16DecodeOptions {
+    character?: Base16DecodeCharacterMode;
+    modeStateful?: boolean;
+    separator?: Base16DecodeSeparatorMode;
+  }
+  ```
+- ```ts
+  interface Base16EncodeOptions {
+    lowercase?: boolean;
+    separator?: boolean;
   }
   ```
 

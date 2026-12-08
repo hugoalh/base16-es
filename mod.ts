@@ -38,6 +38,11 @@ export interface Base16DecodeOptions {
 	 */
 	character?: Base16DecodeCharacterMode;
 	/**
+	 * Whether the handle mode is stateful.
+	 * @default {false}
+	 */
+	modeStateful?: boolean;
+	/**
 	 * Mode of handle separator (i.e.: space).
 	 * @default {"consistent"}
 	 */
@@ -71,7 +76,9 @@ export class Base16Decoder {
 		return "Base16Decoder";
 	}
 	#character: Base16DecodeCharacterMode;
+	#characterDetectedState: boolean = true;
 	#separator: Base16DecodeSeparatorMode;
+	#separatorDetectedState: boolean = true;
 	/**
 	 * Initialize.
 	 * @param {Base16DecodeOptions} [options={}] Base16 decode options.
@@ -79,6 +86,7 @@ export class Base16Decoder {
 	constructor(options: Base16DecodeOptions = {}) {
 		const {
 			character = "consistent",
+			modeStateful = false,
 			separator = "consistent"
 		}: Base16DecodeOptions = options;
 		if (!decodeCharacterModes.includes(character)) {
@@ -89,6 +97,12 @@ export class Base16Decoder {
 		}
 		this.#character = character;
 		this.#separator = separator;
+		if (this.#character === "consistent" && modeStateful) {
+			this.#characterDetectedState = false;
+		}
+		if (this.#separator === "consistent" && modeStateful) {
+			this.#separatorDetectedState = false;
+		}
 	}
 	/**
 	 * Decode from Base16 to bytes.
@@ -99,6 +113,32 @@ export class Base16Decoder {
 		const itemFmt: string = (typeof item === "string") ? item : new TextDecoder().decode(item);
 		if (itemFmt.length === 0) {
 			return Uint8Array.from([]);
+		}
+		if (!this.#characterDetectedState) {
+			switch (itemFmt.match(/[A-Fa-f]/u)?.[0]) {
+				case "A":
+				case "B":
+				case "C":
+				case "D":
+				case "E":
+				case "F":
+					this.#character = "upper";
+					this.#characterDetectedState = true;
+					break;
+				case "a":
+				case "b":
+				case "c":
+				case "d":
+				case "e":
+				case "f":
+					this.#character = "lower";
+					this.#characterDetectedState = true;
+					break;
+			}
+		}
+		if (!this.#separatorDetectedState && itemFmt.length >= 3) {
+			this.#separator = (itemFmt.at(2) === " ") ? "always" : "never";
+			this.#separatorDetectedState = true;
 		}
 		if (
 			(this.#character === "consistent" && !(
@@ -186,30 +226,167 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 	}
 	#base16Decoder: Base16Decoder;
 	#bin: number[] = [];
+	#hasDecodedByte: boolean = false;
+	#hasSeparator?: boolean;
 	/**
 	 * Initialize.
+	 * @param {Base16DecodeOptions} [options={}] Base16 decode options.
 	 */
-	constructor() {
-		super({
-			transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
-				this.#bin.push(...Array.from(chunk));
-				if (this.#bin.length >= 2) {
-					try {
-						controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(this.#bin.splice(0, Math.floor(this.#bin.length / 2) * 2))));
-					} catch (error) {
-						controller.error(error);
+	//deno-lint-ignore constructor-super -- `super` in `switch` statement.
+	constructor(options: Base16DecodeOptions = {}) {
+		const { separator = "consistent" }: Base16DecodeOptions = options;
+		switch (separator) {
+			case "always":
+				super({
+					transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							this.#bin.push(...Array.from(chunk));
+							this.#transformSeparator(controller);
+						} catch (error) {
+							controller.error(error);
+						}
+					},
+					flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							this.#flushSeparator(controller);
+						} catch (error) {
+							controller.error(error);
+						}
 					}
-				}
-			},
-			flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
-				try {
-					controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(this.#bin.splice(0, this.#bin.length))));
-				} catch (error) {
-					controller.error(error);
-				}
-			}
+				});
+				break;
+			case "consistent":
+				super({
+					transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							this.#bin.push(...Array.from(chunk));
+							if (this.#bin.length >= 3) {
+								this.#hasSeparator ??= this.#bin.at(2) === 0x20;
+								if (this.#hasSeparator) {
+									this.#transformSeparator(controller);
+								} else {
+									this.#transformNoSeparator(controller);
+								}
+							}
+						} catch (error) {
+							controller.error(error);
+						}
+					},
+					flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
+						this.#hasSeparator ??= this.#bin.at(2) === 0x20;
+						if (this.#hasSeparator) {
+							this.#flushSeparator(controller);
+						} else {
+							this.#flushNoSeparator(controller);
+						}
+					}
+				});
+				break;
+			case "mix":
+				super({
+					transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							this.#bin.push(...Array.from(chunk));
+							if (this.#bin.length >= 2) {
+								const binBytes: number[] = this.#bin.filter((byte: number): boolean => {
+									return (byte !== 0x20);
+								});
+								if (binBytes.length % 2 !== 0) {
+									binBytes.pop();
+								}
+								const sliceCursor: number = this.#bin.findLastIndex((byte: number, index: number): boolean => {
+									return (byte === binBytes.at(-1) && this.#bin.at(index) === binBytes.at(-2));
+								});
+								if (sliceCursor !== -1) {
+									const slice: number[] = this.#bin.splice(0, sliceCursor + 1);
+									if (this.#hasDecodedByte && slice.at(0) === 0x20) {
+										slice.shift();
+									}
+									controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(slice)));
+								}
+							}
+						} catch (error) {
+							controller.error(error);
+						}
+					},
+					flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							const slice: number[] = this.#bin.splice(0, this.#bin.length);
+							if (this.#hasDecodedByte && slice.at(0) === 0x20) {
+								slice.shift();
+							}
+							controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(slice)));
+						} catch (error) {
+							controller.error(error);
+						}
+					}
+				});
+				break;
+			case "never":
+				super({
+					transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							this.#bin.push(...Array.from(chunk));
+							this.#transformNoSeparator(controller);
+						} catch (error) {
+							controller.error(error);
+						}
+					},
+					flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
+						try {
+							this.#flushNoSeparator(controller);
+						} catch (error) {
+							controller.error(error);
+						}
+					}
+				});
+				break;
+			default:
+				// No need to handle exception here, will catch by `Base16Decoder`.
+				super();
+		}
+		this.#base16Decoder = new Base16Decoder({
+			...options,
+			modeStateful: true
 		});
-		this.#base16Decoder = new Base16Decoder();
+	}
+	#transformNoSeparator(controller: TransformStreamDefaultController<Uint8Array>): void {
+		if (this.#bin.length >= 2) {
+			controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(this.#bin.splice(0, Math.floor(this.#bin.length / 2) * 2))));
+		}
+	}
+	#flushNoSeparator(controller: TransformStreamDefaultController<Uint8Array>): void {
+		controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(this.#bin.splice(0, this.#bin.length))));
+	}
+	#transformSeparator(controller: TransformStreamDefaultController<Uint8Array>): void {
+		if (this.#hasDecodedByte) {
+			if (this.#bin.length >= 3) {
+				const slice: number[] = this.#bin.splice(0, Math.floor(this.#bin.length / 3) * 3);
+				if (slice.at(0) === 0x20) {
+					slice.shift();
+				} else {
+					slice.unshift(0x20);
+				}
+				controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(slice)));
+				this.#hasDecodedByte = true;
+			}
+		} else {
+			if (this.#bin.length >= 2) {
+				controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(this.#bin.splice(0, 2 + Math.floor((this.#bin.length - 2) / 3) * 3))));
+				this.#hasDecodedByte = true;
+			}
+		}
+	}
+	#flushSeparator(controller: TransformStreamDefaultController<Uint8Array>): void {
+		const slice: number[] = this.#bin.splice(0, this.#bin.length);
+		if (this.#hasDecodedByte) {
+			if (slice.at(0) === 0x20) {
+				slice.shift();
+			} else {
+				slice.unshift(0x20);
+			}
+		}
+		controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(slice)));
 	}
 }
 /**
