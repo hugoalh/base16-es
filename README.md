@@ -44,6 +44,8 @@ This does not request any runtime permission.
 - ```ts
   class Base16Decoder {
     constructor(options?: Base16DecodeOptions);
+    get character(): Base16DecodeCharacterMode;
+    get separator(): Base16DecodeSeparatorMode;
     decodeToBytes(item: string | Uint8Array): Uint8Array;
     decodeToText(item: string | Uint8Array): string;
   }
@@ -51,6 +53,8 @@ This does not request any runtime permission.
 - ```ts
   class Base16Encoder {
     constructor(options?: Base16EncodeOptions);
+    get lowercase(): boolean;
+    get separator(): boolean;
     encodeToBytes(item: string | Uint8Array): Uint8Array;
     encodeToText(item: string | Uint8Array): string;
   }
@@ -58,11 +62,15 @@ This does not request any runtime permission.
 - ```ts
   class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array> {
     constructor(options?: Base16DecodeOptions);
+    get character(): Base16DecodeCharacterMode;
+    get separator(): Base16DecodeSeparatorMode;
   }
   ```
 - ```ts
   class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array> {
     constructor(options?: Base16EncodeOptions);
+    get lowercase(): boolean;
+    get separator(): boolean;
   }
   ```
 - ```ts

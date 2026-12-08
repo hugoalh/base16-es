@@ -105,6 +105,20 @@ export class Base16Decoder {
 		}
 	}
 	/**
+	 * Character mode of the Base16 decoder.
+	 * @returns {Base16DecodeCharacterMode}
+	 */
+	get character(): Base16DecodeCharacterMode {
+		return this.#character;
+	}
+	/**
+	 * Separator mode of the Base16 decoder.
+	 * @returns {Base16DecodeSeparatorMode}
+	 */
+	get separator(): Base16DecodeSeparatorMode {
+		return this.#separator;
+	}
+	/**
 	 * Decode from Base16 to bytes.
 	 * @param {string | Uint8Array} item Item that need to decode.
 	 * @returns {Uint8Array} A decoded bytes.
@@ -191,6 +205,20 @@ export class Base16Encoder {
 		}: Base16EncodeOptions = options;
 		this.#lowercase = lowercase;
 		this.#separator = separator;
+	}
+	/**
+	 * Whether the character use lower case instead of upper case.
+	 * @returns {boolean}
+	 */
+	get lowercase(): boolean {
+		return this.#lowercase;
+	}
+	/**
+	 * Whether the output contain separator (i.e.: space).
+	 * @returns {boolean}
+	 */
+	get separator(): boolean {
+		return this.#separator;
 	}
 	/**
 	 * Encode to Base16 bytes.
@@ -388,6 +416,20 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 		}
 		controller.enqueue(this.#base16Decoder.decodeToBytes(Uint8Array.from(slice)));
 	}
+	/**
+	 * Character mode of the Base16 decoder.
+	 * @returns {Base16DecodeCharacterMode}
+	 */
+	get character(): Base16DecodeCharacterMode {
+		return this.#base16Decoder.character;
+	}
+	/**
+	 * Separator mode of the Base16 decoder.
+	 * @returns {Base16DecodeSeparatorMode}
+	 */
+	get separator(): Base16DecodeSeparatorMode {
+		return this.#base16Decoder.separator;
+	}
 }
 /**
  * Transform from bytes stream to Base16 encoded bytes stream.
@@ -433,5 +475,19 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 			}
 		});
 		this.#base16Encoder = new Base16Encoder(options);
+	}
+	/**
+	 * Whether the character use lower case instead of upper case.
+	 * @returns {boolean}
+	 */
+	get lowercase(): boolean {
+		return this.#base16Encoder.lowercase;
+	}
+	/**
+	 * Whether the output contain separator (i.e.: space).
+	 * @returns {boolean}
+	 */
+	get separator(): boolean {
+		return this.#base16Encoder.separator;
 	}
 }
