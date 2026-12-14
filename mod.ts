@@ -6,12 +6,12 @@ if (typeof Uint8Array.prototype.toHex === "undefined") {
 	//deno-lint-ignore hugoalh/no-import-dynamic -- Polyfill.
 	await import("npm:es-arraybuffer-base64@^1.1.2/Uint8Array.prototype.toHex/auto");
 }
-export type Base16DecodeCharacterMode =
+export type Base16DecodeAlphabetMode =
 	| "consistent"
 	| "lower"
 	| "mix"
 	| "upper";
-const decodeCharacterModes: readonly Base16DecodeCharacterMode[] = [/* UNIQUE */
+const decodeAlphabetModes: readonly Base16DecodeAlphabetMode[] = [/* UNIQUE */
 	"consistent",
 	"lower",
 	"mix",
@@ -22,10 +22,10 @@ const decodeCharacterModes: readonly Base16DecodeCharacterMode[] = [/* UNIQUE */
  */
 export interface Base16DecodeOptions {
 	/**
-	 * Mode of handle character.
+	 * Mode of handle alphabet.
 	 * @default {"consistent"}
 	 */
-	character?: Base16DecodeCharacterMode;
+	alphabet?: Base16DecodeAlphabetMode;
 	/**
 	 * Whether to ignore whitespace in the input.
 	 * @default {false}
@@ -37,7 +37,7 @@ export interface Base16DecodeOptions {
  */
 export interface Base16EncodeOptions {
 	/**
-	 * Whether the character use lower case instead of upper case.
+	 * Whether the alphabet use lower case instead of upper case.
 	 * @default {false}
 	 */
 	lowercase?: boolean;
@@ -47,9 +47,9 @@ export interface Base16EncodeOptions {
 	 */
 	separator?: boolean;
 }
-const regexpDecodeCharacterLower = /^(?:[\da-f]{2})+$/;
-const regexpDecodeCharacterMix = /^(?:[\dA-Fa-f]{2})+$/;
-const regexpDecodeCharacterUpper = /^(?:[\dA-F]{2})+$/;
+const regexpDecodeAlphabetLower = /^(?:[\da-f]{2})+$/;
+const regexpDecodeAlphabetMix = /^(?:[\dA-Fa-f]{2})+$/;
+const regexpDecodeAlphabetUpper = /^(?:[\dA-F]{2})+$/;
 /**
  * Base16 decoder.
  */
@@ -57,7 +57,7 @@ export class Base16Decoder {
 	get [Symbol.toStringTag](): string {
 		return "Base16Decoder";
 	}
-	#character: Base16DecodeCharacterMode;
+	#alphabet: Base16DecodeAlphabetMode;
 	#ignoreWhitespace: boolean;
 	/**
 	 * Initialize.
@@ -65,21 +65,21 @@ export class Base16Decoder {
 	 */
 	constructor(options: Base16DecodeOptions = {}) {
 		const {
-			character = "consistent",
+			alphabet = "consistent",
 			ignoreWhitespace = false
 		}: Base16DecodeOptions = options;
-		if (!decodeCharacterModes.includes(character)) {
-			throw new RangeError(`\`${character}\` is not a valid Base16 decode character mode! Only accept these values: ${decodeCharacterModes.join(", ")}.`);
+		if (!decodeAlphabetModes.includes(alphabet)) {
+			throw new RangeError(`\`${alphabet}\` is not a valid Base16 decode alphabet mode! Only accept these values: ${decodeAlphabetModes.join(", ")}.`);
 		}
-		this.#character = character;
+		this.#alphabet = alphabet;
 		this.#ignoreWhitespace = ignoreWhitespace;
 	}
 	/**
-	 * Character mode of the Base16 decoder.
-	 * @returns {Base16DecodeCharacterMode}
+	 * Alphabet mode of the Base16 decoder.
+	 * @returns {Base16DecodeAlphabetMode}
 	 */
-	get character(): Base16DecodeCharacterMode {
-		return this.#character;
+	get alphabet(): Base16DecodeAlphabetMode {
+		return this.#alphabet;
 	}
 	/**
 	 * Whether the Base16 decoder ignore whitespace in the input.
@@ -102,15 +102,15 @@ export class Base16Decoder {
 			return Uint8Array.from([]);
 		}
 		if (
-			(this.#character === "consistent" && !(
-				regexpDecodeCharacterLower.test(itemFmt) ||
-				regexpDecodeCharacterUpper.test(itemFmt)
+			(this.#alphabet === "consistent" && !(
+				regexpDecodeAlphabetLower.test(itemFmt) ||
+				regexpDecodeAlphabetUpper.test(itemFmt)
 			)) ||
-			(this.#character === "lower" && !regexpDecodeCharacterLower.test(itemFmt)) ||
-			(this.#character === "mix" && !regexpDecodeCharacterMix.test(itemFmt)) ||
-			(this.#character === "upper" && !regexpDecodeCharacterUpper.test(itemFmt))
+			(this.#alphabet === "lower" && !regexpDecodeAlphabetLower.test(itemFmt)) ||
+			(this.#alphabet === "mix" && !regexpDecodeAlphabetMix.test(itemFmt)) ||
+			(this.#alphabet === "upper" && !regexpDecodeAlphabetUpper.test(itemFmt))
 		) {
-			throw new Error(`Encoded data does not exclusively consist of Base16 (${this.#character} character mode)!`);
+			throw new Error(`Encoded data does not exclusively consist of Base16 (${this.#alphabet} alphabet mode)!`);
 		}
 		return Uint8Array.fromHex(itemFmt);
 	}
@@ -145,7 +145,7 @@ export class Base16Encoder {
 		this.#separator = separator;
 	}
 	/**
-	 * Whether the Base16 encoder output character use lower case instead of upper case.
+	 * Whether the Base16 encoder output alphabet use lower case instead of upper case.
 	 * @returns {boolean}
 	 */
 	get lowercase(): boolean {
@@ -198,11 +198,11 @@ export class Base16DecoderChunk {
 		this.#base16Decoder = new Base16Decoder(options);
 	}
 	/**
-	 * Character mode of the Base16 decoder.
-	 * @returns {Base16DecodeCharacterMode}
+	 * Alphabet mode of the Base16 decoder.
+	 * @returns {Base16DecodeAlphabetMode}
 	 */
-	get character(): Base16DecodeCharacterMode {
-		return this.#base16Decoder.character;
+	get alphabet(): Base16DecodeAlphabetMode {
+		return this.#base16Decoder.alphabet;
 	}
 	/**
 	 * Whether the Base16 decoder ignore whitespace in the input.
@@ -222,8 +222,8 @@ export class Base16DecoderChunk {
 		return slice;
 	}
 	#updateDecoder(): void {
-		let character: Base16DecodeCharacterMode = this.#base16Decoder.character;
-		if (character === "consistent" && this.#bin.length >= 2) {
+		let alphabet: Base16DecodeAlphabetMode = this.#base16Decoder.alphabet;
+		if (alphabet === "consistent" && this.#bin.length >= 2) {
 			switch (this.#bin.match(/[A-Fa-f]/u)?.[0]) {
 				case "A":
 				case "B":
@@ -231,7 +231,7 @@ export class Base16DecoderChunk {
 				case "D":
 				case "E":
 				case "F":
-					character = "upper";
+					alphabet = "upper";
 					break;
 				case "a":
 				case "b":
@@ -239,12 +239,12 @@ export class Base16DecoderChunk {
 				case "d":
 				case "e":
 				case "f":
-					character = "lower";
+					alphabet = "lower";
 					break;
 			}
-			if (character !== this.#base16Decoder.character) {
+			if (alphabet !== this.#base16Decoder.alphabet) {
 				this.#base16Decoder = new Base16Decoder({
-					character,
+					alphabet: alphabet,
 					ignoreWhitespace: this.#base16Decoder.ignoreWhitespace
 				});
 			}
@@ -307,7 +307,7 @@ export class Base16EncoderChunk {
 		this.#base16Encoder = new Base16Encoder(options);
 	}
 	/**
-	 * Whether the Base16 encoder output character use lower case instead of upper case.
+	 * Whether the Base16 encoder output alphabet use lower case instead of upper case.
 	 * @returns {boolean}
 	 */
 	get lowercase(): boolean {
@@ -416,11 +416,11 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 		this.#base16DecoderChunk = new Base16DecoderChunk(options);
 	}
 	/**
-	 * Character mode of the Base16 decoder.
-	 * @returns {Base16DecodeCharacterMode}
+	 * Alphabet mode of the Base16 decoder.
+	 * @returns {Base16DecodeAlphabetMode}
 	 */
-	get character(): Base16DecodeCharacterMode {
-		return this.#base16DecoderChunk.character;
+	get alphabet(): Base16DecodeAlphabetMode {
+		return this.#base16DecoderChunk.alphabet;
 	}
 	/**
 	 * Whether the Base16 decoder ignore whitespace in the input.
@@ -465,7 +465,7 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 		this.#base16EncoderChunk = new Base16EncoderChunk(options);
 	}
 	/**
-	 * Whether the Base16 encoder output character use lower case instead of upper case.
+	 * Whether the Base16 encoder output alphabet use lower case instead of upper case.
 	 * @returns {boolean}
 	 */
 	get lowercase(): boolean {

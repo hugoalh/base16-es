@@ -44,7 +44,7 @@ This does not request any runtime permission.
 - ```ts
   class Base16Decoder {
     constructor(options?: Base16DecodeOptions);
-    get character(): Base16DecodeCharacterMode;
+    get alphabet(): Base16DecodeAlphabetMode;
     get ignoreWhitespace(): boolean;
     decodeToBytes(item: string | Uint8Array): Uint8Array;
     decodeToText(item: string | Uint8Array): string;
@@ -62,7 +62,7 @@ This does not request any runtime permission.
 - ```ts
   class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array> {
     constructor(options?: Base16DecodeOptions);
-    get character(): Base16DecodeCharacterMode;
+    get alphabet(): Base16DecodeAlphabetMode;
     get ignoreWhitespace(): boolean;
   }
   ```
@@ -75,9 +75,8 @@ This does not request any runtime permission.
   ```
 - ```ts
   interface Base16DecodeOptions {
-    character?: Base16DecodeCharacterMode;
-    modeStateful?: boolean;
-    separator?: Base16DecodeSeparatorMode;
+    alphabet?: Base16DecodeAlphabetMode;
+    ignoreWhitespace?: boolean;
   }
   ```
 - ```ts
