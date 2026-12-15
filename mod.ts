@@ -22,7 +22,7 @@ const decodeAlphabetModes: readonly Base16DecodeAlphabetMode[] = [/* UNIQUE */
  */
 export interface Base16DecodeOptions {
 	/**
-	 * Mode of handle alphabet.
+	 * Mode of handle the alphabet in the input.
 	 * @default {"consistent"}
 	 */
 	alphabet?: Base16DecodeAlphabetMode;
@@ -37,19 +37,19 @@ export interface Base16DecodeOptions {
  */
 export interface Base16EncodeOptions {
 	/**
-	 * Whether the alphabet use lower case instead of upper case.
+	 * Whether the alphabet use lower case instead of upper case in the output.
 	 * @default {false}
 	 */
 	lowercase?: boolean;
 	/**
-	 * Whether the output contain separator (i.e.: space).
+	 * Whether to use separator (i.e.: space) in the output.
 	 * @default {false}
 	 */
 	separator?: boolean;
 }
-const regexpDecodeAlphabetLower = /^(?:[\da-f]{2})+$/;
-const regexpDecodeAlphabetMix = /^(?:[\dA-Fa-f]{2})+$/;
-const regexpDecodeAlphabetUpper = /^(?:[\dA-F]{2})+$/;
+const regexpDecodeAlphabetLower = /^(?:[\da-f]{2})*$/;
+const regexpDecodeAlphabetMix = /^(?:[\dA-Fa-f]{2})*$/;
+const regexpDecodeAlphabetUpper = /^(?:[\dA-F]{2})*$/;
 /**
  * Base16 decoder.
  */
@@ -75,14 +75,14 @@ export class Base16Decoder {
 		this.#ignoreWhitespace = ignoreWhitespace;
 	}
 	/**
-	 * Alphabet mode of the Base16 decoder.
+	 * Mode of handle the alphabet in the input in the Base16 decoder.
 	 * @returns {Base16DecodeAlphabetMode}
 	 */
 	get alphabet(): Base16DecodeAlphabetMode {
 		return this.#alphabet;
 	}
 	/**
-	 * Whether the Base16 decoder ignore whitespace in the input.
+	 * Whether to ignore whitespace in the input in the Base16 decoder.
 	 * @returns {boolean}
 	 */
 	get ignoreWhitespace(): boolean {
@@ -97,9 +97,6 @@ export class Base16Decoder {
 		let itemFmt: string = (typeof item === "string") ? item : new TextDecoder().decode(item);
 		if (this.#ignoreWhitespace) {
 			itemFmt = itemFmt.replaceAll(/\s/g, "");
-		}
-		if (itemFmt.length === 0) {
-			return Uint8Array.from([]);
 		}
 		if (
 			(this.#alphabet === "consistent" && !(
@@ -145,14 +142,14 @@ export class Base16Encoder {
 		this.#separator = separator;
 	}
 	/**
-	 * Whether the Base16 encoder output alphabet use lower case instead of upper case.
+	 * Whether the alphabet use lower case instead of upper case in the output in the Base16 encoder.
 	 * @returns {boolean}
 	 */
 	get lowercase(): boolean {
 		return this.#lowercase;
 	}
 	/**
-	 * Whether the Base16 encoder output contain separator (i.e.: space).
+	 * Whether to use separator (i.e.: space) in the output in the Base16 encoder.
 	 * @returns {boolean}
 	 */
 	get separator(): boolean {
@@ -198,14 +195,14 @@ export class Base16DecoderChunk {
 		this.#base16Decoder = new Base16Decoder(options);
 	}
 	/**
-	 * Alphabet mode of the Base16 decoder.
+	 * Mode of handle the alphabet in the input in the Base16 decoder.
 	 * @returns {Base16DecodeAlphabetMode}
 	 */
 	get alphabet(): Base16DecodeAlphabetMode {
 		return this.#base16Decoder.alphabet;
 	}
 	/**
-	 * Whether the Base16 decoder ignore whitespace in the input.
+	 * Whether to ignore whitespace in the input in the Base16 decoder.
 	 * @returns {boolean}
 	 */
 	get ignoreWhitespace(): boolean {
@@ -224,7 +221,7 @@ export class Base16DecoderChunk {
 	#updateDecoder(): void {
 		let alphabet: Base16DecodeAlphabetMode = this.#base16Decoder.alphabet;
 		if (alphabet === "consistent" && this.#bin.length >= 2) {
-			switch (this.#bin.match(/[A-Fa-f]/u)?.[0]) {
+			switch (this.#bin.match(/[A-Fa-f]/)?.[0]) {
 				case "A":
 				case "B":
 				case "C":
@@ -250,17 +247,16 @@ export class Base16DecoderChunk {
 			}
 		}
 	}
-	enqueueToBytes(): Uint8Array | null {
+	enqueueToBytes(): Uint8Array {
 		this.#guardInstance();
 		this.#updateDecoder();
 		if (this.#bin.length >= 2) {
 			return this.#base16Decoder.decodeToBytes(this.#spliceBin(Math.floor(this.#bin.length / 2) * 2));
 		}
-		return null;
+		return new Uint8Array();
 	}
-	enqueueToText(): string | null {
-		const result: Uint8Array | null = this.enqueueToBytes();
-		return ((result === null) ? null : new TextDecoder().decode(result));
+	enqueueToText(): string {
+		return new TextDecoder().decode(this.enqueueToBytes());
 	}
 	flushToBytes(): Uint8Array {
 		this.#guardInstance();
@@ -278,13 +274,13 @@ export class Base16DecoderChunk {
 			this.#bin = this.#bin.replaceAll(/\s/g, "");
 		}
 	}
-	transformToBytes(item?: string | Uint8Array): Uint8Array | null {
+	transformToBytes(item?: string | Uint8Array): Uint8Array {
 		if (typeof item !== "undefined") {
 			this.push(item);
 		}
 		return this.enqueueToBytes();
 	}
-	transformToText(item?: string | Uint8Array): string | null {
+	transformToText(item?: string | Uint8Array): string {
 		if (typeof item !== "undefined") {
 			this.push(item);
 		}
@@ -307,14 +303,14 @@ export class Base16EncoderChunk {
 		this.#base16Encoder = new Base16Encoder(options);
 	}
 	/**
-	 * Whether the Base16 encoder output alphabet use lower case instead of upper case.
+	 * Whether the alphabet use lower case instead of upper case in the output in the Base16 encoder.
 	 * @returns {boolean}
 	 */
 	get lowercase(): boolean {
 		return this.#base16Encoder.lowercase;
 	}
 	/**
-	 * Whether the Base16 encoder output contain separator (i.e.: space).
+	 * Whether to use separator (i.e.: space) in the output in the Base16 encoder.
 	 * @returns {boolean}
 	 */
 	get separator(): boolean {
@@ -328,11 +324,10 @@ export class Base16EncoderChunk {
 	#spliceBin(length: number): Uint8Array {
 		return Uint8Array.from(this.#bin.splice(0, length));
 	}
-	enqueueToBytes(): Uint8Array | null {
-		const result: string | null = this.enqueueToText();
-		return ((result === null) ? null : new TextEncoder().encode(result));
+	enqueueToBytes(): Uint8Array {
+		return new TextEncoder().encode(this.enqueueToText());
 	}
-	enqueueToText(): string | null {
+	enqueueToText(): string {
 		this.#guardInstance();
 		if (this.#bin.length > 0) {
 			let result: string = this.#base16Encoder.encodeToText(this.#spliceBin(Math.floor(this.#bin.length / 2) * 2));
@@ -345,7 +340,7 @@ export class Base16EncoderChunk {
 			}
 			return result;
 		}
-		return null;
+		return "";
 	}
 	flushToBytes(): Uint8Array {
 		return new TextEncoder().encode(this.flushToText());
@@ -368,13 +363,13 @@ export class Base16EncoderChunk {
 		const itemFmt: Uint8Array = (typeof item === "string") ? new TextEncoder().encode(item) : item;
 		this.#bin.push(...Array.from(itemFmt));
 	}
-	transformToBytes(item?: string | Uint8Array): Uint8Array | null {
+	transformToBytes(item?: string | Uint8Array): Uint8Array {
 		if (typeof item !== "undefined") {
 			this.push(item);
 		}
 		return this.enqueueToBytes();
 	}
-	transformToText(item?: string | Uint8Array): string | null {
+	transformToText(item?: string | Uint8Array): string {
 		if (typeof item !== "undefined") {
 			this.push(item);
 		}
@@ -389,6 +384,7 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 		return "Base16DecoderStream";
 	}
 	#base16DecoderChunk: Base16DecoderChunk;
+	#hasDecodedByte: boolean = false;
 	/**
 	 * Initialize.
 	 * @param {Base16DecodeOptions} [options={}] Base16 decode options.
@@ -397,8 +393,9 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 		super({
 			transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
 				try {
-					const result: Uint8Array | null = this.#base16DecoderChunk.transformToBytes(chunk);
-					if (result !== null) {
+					const result: Uint8Array = this.#base16DecoderChunk.transformToBytes(chunk);
+					if (result.length > 0) {
+						this.#hasDecodedByte = true;
 						controller.enqueue(result);
 					}
 				} catch (error) {
@@ -407,7 +404,13 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 			},
 			flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
 				try {
-					controller.enqueue(this.#base16DecoderChunk.flushToBytes());
+					const result: Uint8Array = this.#base16DecoderChunk.flushToBytes();
+					if (
+						!this.#hasDecodedByte ||
+						result.length > 0
+					) {
+						controller.enqueue(result);
+					}
 				} catch (error) {
 					controller.error(error);
 				}
@@ -416,14 +419,14 @@ export class Base16DecoderStream extends TransformStream<Uint8Array, Uint8Array>
 		this.#base16DecoderChunk = new Base16DecoderChunk(options);
 	}
 	/**
-	 * Alphabet mode of the Base16 decoder.
+	 * Mode of handle the alphabet in the input in the Base16 decoder.
 	 * @returns {Base16DecodeAlphabetMode}
 	 */
 	get alphabet(): Base16DecodeAlphabetMode {
 		return this.#base16DecoderChunk.alphabet;
 	}
 	/**
-	 * Whether the Base16 decoder ignore whitespace in the input.
+	 * Whether to ignore whitespace in the input in the Base16 decoder.
 	 * @returns {boolean}
 	 */
 	get ignoreWhitespace(): boolean {
@@ -438,6 +441,7 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 		return "Base16EncoderStream";
 	}
 	#base16EncoderChunk: Base16EncoderChunk;
+	#hasEncodedByte: boolean = false;
 	/**
 	 * Initialize.
 	 * @param {Base16EncodeOptions} [options={}] Base16 encode options.
@@ -446,8 +450,9 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 		super({
 			transform: (chunk: Uint8Array, controller: TransformStreamDefaultController<Uint8Array>): void => {
 				try {
-					const result: Uint8Array | null = this.#base16EncoderChunk.transformToBytes(chunk);
-					if (result !== null) {
+					const result: Uint8Array = this.#base16EncoderChunk.transformToBytes(chunk);
+					if (result.length > 0) {
+						this.#hasEncodedByte = true;
 						controller.enqueue(result);
 					}
 				} catch (error) {
@@ -456,7 +461,13 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 			},
 			flush: (controller: TransformStreamDefaultController<Uint8Array>): void => {
 				try {
-					controller.enqueue(this.#base16EncoderChunk.flushToBytes());
+					const result: Uint8Array = this.#base16EncoderChunk.flushToBytes();
+					if (
+						!this.#hasEncodedByte ||
+						result.length > 0
+					) {
+						controller.enqueue(result);
+					}
 				} catch (error) {
 					controller.error(error);
 				}
@@ -465,14 +476,14 @@ export class Base16EncoderStream extends TransformStream<Uint8Array, Uint8Array>
 		this.#base16EncoderChunk = new Base16EncoderChunk(options);
 	}
 	/**
-	 * Whether the Base16 encoder output alphabet use lower case instead of upper case.
+	 * Whether the alphabet use lower case instead of upper case in the output in the Base16 encoder.
 	 * @returns {boolean}
 	 */
 	get lowercase(): boolean {
 		return this.#base16EncoderChunk.lowercase;
 	}
 	/**
-	 * Whether the Base16 encoder output contain separator (i.e.: space).
+	 * Whether to use separator (i.e.: space) in the output in the Base16 encoder.
 	 * @returns {boolean}
 	 */
 	get separator(): boolean {
